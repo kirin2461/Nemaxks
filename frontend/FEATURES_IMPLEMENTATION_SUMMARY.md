@@ -209,8 +209,8 @@ npm run build
 npm start
 ```
 
-### Replit Deployment
-The application is configured for single Replit deployment with:
+### Развёртывание
+The application is настроено для единого развёртывания with:
 - Frontend on port 3000
 - Backend on port 5000
 - WebSocket on port 5000

@@ -70,6 +70,8 @@ type UserChallenge struct {
         Progress    int        `json:"progress" gorm:"default:0"`
         IsCompleted bool       `json:"is_completed" gorm:"default:false"`
         CompletedAt *time.Time `json:"completed_at,omitempty"`
+        // RewardClaimedAt — когда игрок забрал награду (POST /challenges/:id/claim).
+        RewardClaimedAt *time.Time `json:"reward_claimed_at,omitempty"`
         ResetAt     *time.Time `json:"reset_at,omitempty"`
         CreatedAt   time.Time  `json:"created_at"`
         Challenge   Challenge  `json:"challenge,omitempty" gorm:"foreignKey:ChallengeID;constraint:OnDelete:CASCADE"`
@@ -367,12 +369,7 @@ func updateChallengeProgress(userID uint, condition string, amount int) {
                         now := time.Now()
                         uc.CompletedAt = &now
 
-                        if ch.XPReward > 0 {
-                                awardXP(userID, ch.XPReward, "challenge_"+ch.Name)
-                        }
-                        if ch.CoinReward > 0 || ch.GemReward > 0 {
-                                addCurrency(userID, ch.CoinReward, ch.GemReward)
-                        }
+                        // Награда не выдаётся здесь: её забирают через claimChallengeHandler.
                 }
                 db.Save(&uc)
         }
@@ -415,8 +412,48 @@ func claimChallengeHandler(c *gin.Context) {
                 c.JSON(http.StatusBadRequest, gin.H{"error": "Challenge not completed"})
                 return
         }
+        if uc.RewardClaimedAt != nil {
+                c.JSON(http.StatusConflict, gin.H{"error": "Rewards already claimed"})
+                return
+        }
 
-        c.JSON(http.StatusOK, gin.H{"message": "Rewards already claimed", "challenge": uc})
+        // Условное обновление: при параллельных запросах награду получит только один.
+        now := time.Now()
+        res := db.Model(&UserChallenge{}).
+                Where("id = ? AND is_completed = ? AND reward_claimed_at IS NULL", uc.ID, true).
+                Update("reward_claimed_at", now)
+        if res.Error != nil {
+                c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to claim rewards"})
+                return
+        }
+        if res.RowsAffected == 0 {
+                c.JSON(http.StatusConflict, gin.H{"error": "Rewards already claimed"})
+                return
+        }
+
+        ch := uc.Challenge
+        if ch.XPReward > 0 {
+                if err := awardXP(userID, ch.XPReward, "challenge_"+ch.Name); err != nil {
+                        // Откатываем отметку, чтобы игрок мог повторить запрос.
+                        db.Model(&UserChallenge{}).Where("id = ?", uc.ID).Update("reward_claimed_at", nil)
+                        c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to award XP"})
+                        return
+                }
+        }
+        if ch.CoinReward > 0 || ch.GemReward > 0 {
+                addCurrency(userID, ch.CoinReward, ch.GemReward)
+        }
+
+        uc.RewardClaimedAt = &now
+        c.JSON(http.StatusOK, gin.H{
+                "message":   "Rewards claimed",
+                "challenge": uc,
+                "rewards": gin.H{
+                        "xp":    ch.XPReward,
+                        "coins": ch.CoinReward,
+                        "gems":  ch.GemReward,
+                },
+        })
 }
 
 func getStreaksHandler(c *gin.Context) {
@@ -859,6 +896,9 @@ func seedDefaultCompetition() {
 }
 
 func initPhase2() {
+        // До появления reward_claimed_at награды выдавались при завершении челленджа.
+        // Одноразово помечаем уже завершённые записи как выданные, чтобы не выдать награды повторно.
+        hadRewardCol := db.Migrator().HasColumn(&UserChallenge{}, "reward_claimed_at")
         db.AutoMigrate(
                 &VirtualCurrency{},
                 &ShopItem{},
@@ -872,6 +912,11 @@ func initPhase2() {
                 &Badge{},
                 &UserBadge{},
         )
+
+        if !hadRewardCol {
+                db.Model(&UserChallenge{}).Where("is_completed = ?", true).
+                        Update("reward_claimed_at", time.Now())
+        }
 
         seedDefaultChallenges()
         seedDefaultShopItems()
@@ -892,10 +937,11 @@ func resetDailyChallenges() {
                                 Joins("JOIN challenges ON challenges.id = user_challenges.challenge_id").
                                 Where("challenges.reset_period = ? AND user_challenges.is_completed = ?", "daily", true).
                                 Updates(map[string]interface{}{
-                                        "progress":     0,
-                                        "is_completed": false,
-                                        "completed_at": nil,
-                                        "reset_at":     now,
+                                        "progress":        0,
+                                        "is_completed":    false,
+                                        "completed_at":    nil,
+                                        "reward_claimed_at": nil,
+                                        "reset_at":        now,
                                 })
                 }
 
@@ -904,10 +950,11 @@ func resetDailyChallenges() {
                                 Joins("JOIN challenges ON challenges.id = user_challenges.challenge_id").
                                 Where("challenges.reset_period = ? AND user_challenges.is_completed = ?", "weekly", true).
                                 Updates(map[string]interface{}{
-                                        "progress":     0,
-                                        "is_completed": false,
-                                        "completed_at": nil,
-                                        "reset_at":     now,
+                                        "progress":        0,
+                                        "is_completed":    false,
+                                        "completed_at":    nil,
+                                        "reward_claimed_at": nil,
+                                        "reset_at":        now,
                                 })
                 }
         }

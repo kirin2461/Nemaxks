@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package stats;
+
+option go_package = "github.com/kirin2461/Nemaxks/backend/proto/stats";
+
+// Агрегированные счётчики платформы. Все запросы выполняются параллельно.
+service StatsService {
+    rpc GetPlatformStats (GetPlatformStatsRequest) returns (PlatformStats);
+}
+
+message GetPlatformStatsRequest {}
+
+message PlatformStats {
+    int64 users = 1;
+    int64 posts = 2;
+    int64 direct_messages = 3;
+    int64 channel_messages = 4;
+    int64 guilds = 5;
+    int64 channels = 6;
+    int64 stories = 7;
+    int64 online_users = 8;
+    int64 active_bans = 9;
+    int64 pending_reports = 10;
+    int64 today_messages = 11;
+    int64 today_new_users = 12;
+    int64 active_sessions = 13;
+}

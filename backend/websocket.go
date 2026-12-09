@@ -231,13 +231,13 @@ var upgrader = websocket.Upgrader{
 			return false
 		}
 
-		// Check Replit domain
+		// Проверка домена хостинга
 		replitDomain := os.Getenv("REPLIT_DEV_DOMAIN")
 		if replitDomain != "" && host == replitDomain {
 			return true
 		}
 
-		// Development/Replit domains
+		// Dev-домены хостинга
 		if strings.HasSuffix(host, ".replit.dev") ||
 			strings.HasSuffix(host, ".repl.co") ||
 			strings.HasSuffix(host, ".replit.app") ||

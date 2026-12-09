@@ -1,7 +1,9 @@
 [workspace]
 members = [
+    "common",
     "audit-service",
-    "search-service"
+    "search-service",
+    "data-service"
 ]
 resolver = "2"
 

@@ -71,6 +71,12 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      audit-service:
+        condition: service_started
+      search-service:
+        condition: service_started
+      data-service:
+        condition: service_started
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-nemaxks}:${POSTGRES_PASSWORD:?required}@postgres:5432/${POSTGRES_DB:-nemaxks}?sslmode=disable
       REDIS_URL: redis://:${REDIS_PASSWORD:?required}@redis:6379
@@ -96,6 +102,11 @@ services:
       JARVIS_DAILY_FREE: ${JARVIS_DAILY_FREE:-3}
       JARVIS_DAILY_PREMIUM: ${JARVIS_DAILY_PREMIUM:-100}
       ALLOW_TEST_LICENSE_KEY: ${ALLOW_TEST_LICENSE_KEY:-false}
+      # gRPC к Rust-сервисам (внутренняя сеть compose; общий токен обязателен)
+      GRPC_SERVICE_TOKEN: ${GRPC_SERVICE_TOKEN:?GRPC_SERVICE_TOKEN is required (>=32 chars)}
+      AUDIT_GRPC_ADDR: audit-service:50051
+      SEARCH_GRPC_ADDR: search-service:50052
+      DATA_GRPC_ADDR: data-service:50053
     volumes:
       - uploads_data:/app/uploads
     ports:
@@ -105,6 +116,44 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
+
+  # Rust gRPC-сервисы (внутренние, порты наружу не публикуются).
+  # Build context = корень репо (нужен каталог proto/).
+  audit-service:
+    build:
+      context: .
+      dockerfile: rust-services/audit-service/Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-nemaxks}:${POSTGRES_PASSWORD:?required}@postgres:5432/${POSTGRES_DB:-nemaxks}?sslmode=disable
+      GRPC_SERVICE_TOKEN: ${GRPC_SERVICE_TOKEN:?GRPC_SERVICE_TOKEN is required (>=32 chars)}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  search-service:
+    build:
+      context: .
+      dockerfile: rust-services/search-service/Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-nemaxks}:${POSTGRES_PASSWORD:?required}@postgres:5432/${POSTGRES_DB:-nemaxks}?sslmode=disable
+      GRPC_SERVICE_TOKEN: ${GRPC_SERVICE_TOKEN:?GRPC_SERVICE_TOKEN is required (>=32 chars)}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  data-service:
+    build:
+      context: .
+      dockerfile: rust-services/data-service/Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-nemaxks}:${POSTGRES_PASSWORD:?required}@postgres:5432/${POSTGRES_DB:-nemaxks}?sslmode=disable
+      GRPC_SERVICE_TOKEN: ${GRPC_SERVICE_TOKEN:?GRPC_SERVICE_TOKEN is required (>=32 chars)}
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   # Frontend (PRODUCTION): собранный статический бандл за nginx.
   # Запускается по умолчанию вместе со стеком.

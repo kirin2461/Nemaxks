@@ -401,6 +401,13 @@ func loginHandler(c *gin.Context) {
 		return
 	}
 
+	// Глобальный бан (таблица bans) блокирует вход, включая шаг 2FA.
+	if ban := activeBan(user.ID); ban != nil {
+		log.Printf("Login blocked: user %s is banned (reason: %s)", user.Username, ban.Reason)
+		c.JSON(http.StatusForbidden, gin.H{"error": "Account is banned", "banned": true, "reason": ban.Reason})
+		return
+	}
+
 	// Check if 2FA is enabled
 	if is2FAEnabled(user.ID) {
 		c.JSON(http.StatusOK, gin.H{

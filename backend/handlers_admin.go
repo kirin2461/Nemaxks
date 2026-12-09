@@ -38,29 +38,20 @@ func adminMiddleware() gin.HandlerFunc {
 }
 
 func getAdminStatsHandler(c *gin.Context) {
-	var userCount, postCount, messageCount, guildCount int64
-	db.Model(&User{}).Count(&userCount)
-	db.Model(&Post{}).Count(&postCount)
-	db.Model(&DirectMessage{}).Count(&messageCount)
-	db.Model(&Guild{}).Count(&guildCount)
-
-	var onlineCount int64
-	db.Model(&UserPresence{}).Where("status = ? AND updated_at > ?", "online", time.Now().Add(-5*time.Minute)).Count(&onlineCount)
-
-	var banCount int64
-	db.Model(&Ban{}).Count(&banCount)
-
-	var reportCount int64
-	db.Model(&AbuseReport{}).Where("status = ?", "pending").Count(&reportCount)
+	s, err := GetPlatformStatsViaGRPC(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "stats service unavailable"})
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"users":           userCount,
-		"posts":           postCount,
-		"messages":        messageCount,
-		"guilds":          guildCount,
-		"online_users":    onlineCount,
-		"active_bans":     banCount,
-		"pending_reports": reportCount,
+		"users":           s.Users,
+		"posts":           s.Posts,
+		"messages":        s.DirectMessages,
+		"guilds":          s.Guilds,
+		"online_users":    s.OnlineUsers,
+		"active_bans":     s.ActiveBans,
+		"pending_reports": s.PendingReports,
 	})
 }
 
@@ -96,10 +87,19 @@ func banUserHandler(c *gin.Context) {
 	}
 	c.BindJSON(&req)
 
+	if req.ExpiresAt != nil && !req.ExpiresAt.After(time.Now()) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "expires_at must be in the future"})
+		return
+	}
+
+	// Истёкший бан не должен блокировать новый (уникальный индекс по user_id).
+	db.Where("user_id = ? AND expires_at IS NOT NULL AND expires_at <= ?", targetID, time.Now()).Delete(&Ban{})
+
 	adminID := uint(userID.(float64))
 	ban := Ban{
 		UserID:    uint(targetID),
 		Reason:    req.Reason,
+		ExpiresAt: req.ExpiresAt,
 		CreatedAt: time.Now(),
 	}
 
@@ -261,15 +261,23 @@ func updateReportHandler(c *gin.Context) {
 func getAuditLogsHandler(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "50"))
-	offset := (page - 1) * limit
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 50
+	}
 
-	// Читаем ExtendedAuditLog: все logExtendedAudit-вызовы (ban/mute/shadowban,
-	// dm-access, guild moderation) пишут именно туда. Старый AuditLog (logAudit)
-	// больше не является источником для админской выборки.
-	var logs []ExtendedAuditLog
-	var total int64
-	db.Model(&ExtendedAuditLog{}).Count(&total)
-	db.Offset(offset).Limit(limit).Order("created_at DESC").Find(&logs)
+	// Журнал читает audit-service (таблица extended_audit_logs).
+	logs, total, err := GetAuditLogsViaGRPC(c.Request.Context(), page, limit)
+	if err == errServiceUnavailable {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "audit service unavailable"})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to load audit logs"})
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"logs":  logs,

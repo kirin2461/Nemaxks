@@ -1,4 +1,4 @@
-# Сборка всего rust-workspace (audit-service + search-service).
+# Сборка всего rust-workspace (audit-service, search-service, data-service).
 # ВАЖНО: build context = КОРЕНЬ репозитория (нужен ../proto):
 #   docker build -f rust-services/Dockerfile -t nemaxks-rust-services .
 #
@@ -19,6 +19,8 @@ COPY rust-services/Cargo.toml rust-services/Cargo.lock ./
 COPY proto ./proto
 COPY rust-services/audit-service ./audit-service
 COPY rust-services/search-service ./search-service
+COPY rust-services/common ./common
+COPY rust-services/data-service ./data-service
 
 RUN cargo build --release
 
@@ -34,6 +36,7 @@ WORKDIR /app
 
 COPY --from=builder /build/target/release/audit-service /app/
 COPY --from=builder /build/target/release/search-service /app/
+COPY --from=builder /build/target/release/data-service /app/
 
 EXPOSE 50051 50052
 

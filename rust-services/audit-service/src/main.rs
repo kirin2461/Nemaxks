@@ -6,6 +6,7 @@ use std::env;
 use chrono::Utc;
 use tracing::{info, error};
 use tracing_subscriber;
+use common::{auth_interceptor, load_service_token};
 
 pub mod audit {
     tonic::include_proto!("audit");
@@ -13,6 +14,9 @@ pub mod audit {
 use audit::audit_service_server::{AuditService, AuditServiceServer};
 use audit::{LogEventRequest, LogEventResponse, GetLogsRequest, GetLogsResponse, 
             BatchLogEventsRequest, BatchLogEventsResponse, AuditLogEntry};
+
+/// Максимум событий в одном BatchLogEvents.
+const MAX_BATCH: usize = 1000;
 
 #[derive(Debug, Clone)]
 pub struct MyAuditService {
@@ -195,14 +199,26 @@ impl AuditService for MyAuditService {
         request: Request<BatchLogEventsRequest>,
     ) -> Result<Response<BatchLogEventsResponse>, Status> {
         let req = request.into_inner();
-        let mut tx = self.pool.begin().await
+        if req.events.len() > MAX_BATCH {
+            return Err(Status::invalid_argument(format!(
+                "batch too large: {} > {}",
+                req.events.len(),
+                MAX_BATCH
+            )));
+        }
+
+        // Все вставки в одной транзакции: при первой ошибке транзакция откатывается
+        // (drop без commit), клиент получает ошибку и индекс проблемного события.
+        let mut tx = self
+            .pool
+            .begin()
+            .await
             .map_err(|e| Status::internal(format!("Transaction start failed: {}", e)))?;
 
-        let mut count = 0;
-        for event in req.events {
-            let result = sqlx::query(
-                r#"INSERT INTO extended_audit_logs 
-                   (user_id, action, target_type, target_id, scope, details, ip_address, user_agent, created_at) 
+        for (idx, event) in req.events.iter().enumerate() {
+            sqlx::query(
+                r#"INSERT INTO extended_audit_logs
+                   (user_id, action, target_type, target_id, scope, details, ip_address, user_agent, created_at)
                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())"#,
             )
             .bind(event.user_id as i64)
@@ -214,16 +230,18 @@ impl AuditService for MyAuditService {
             .bind(&event.ip_address)
             .bind(&event.user_agent)
             .execute(&mut *tx)
-            .await;
-
-            if result.is_ok() {
-                count += 1;
-            }
+            .await
+            .map_err(|e| {
+                error!("[AuditService] Batch event {} failed: {}", idx, e);
+                Status::internal(format!("event {} failed, batch rolled back: {}", idx, e))
+            })?;
         }
 
-        tx.commit().await
+        tx.commit()
+            .await
             .map_err(|e| Status::internal(format!("Transaction commit failed: {}", e)))?;
 
+        let count = req.events.len() as i32;
         info!("[AuditService] Batch logged {} events", count);
         Ok(Response::new(BatchLogEventsResponse { count }))
     }
@@ -249,6 +267,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .connect(&database_url)
         .await?;
 
+    let token = load_service_token()?;
     info!("[AuditService] Connected to database with {} max connections", max_connections);
 
     // Setup health check
@@ -263,7 +282,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Graceful shutdown handling
     let server = Server::builder()
         .add_service(health_service)
-        .add_service(AuditServiceServer::new(service))
+        .add_service(AuditServiceServer::with_interceptor(service, auth_interceptor(token)))
         .serve_with_shutdown(addr, async {
             tokio::signal::ctrl_c().await.ok();
             info!("[AuditService] Received shutdown signal, gracefully stopping...");

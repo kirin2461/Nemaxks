@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package export;
+
+option go_package = "github.com/kirin2461/Nemaxks/backend/proto/export";
+
+// Экспорт истории канала. Права проверяет backend; сервис только читает и форматирует.
+service ExportService {
+    rpc ExportChannel (ExportChannelRequest) returns (stream ExportChunk);
+}
+
+message ExportChannelRequest {
+    uint64 channel_id = 1;
+    string format = 2; // "json" | "csv"
+}
+
+message ExportChunk {
+    bytes data = 1;
+    // Сколько сообщений уже отправлено (накопительно). В последнем чанке — итог.
+    int64 message_count = 2;
+}
