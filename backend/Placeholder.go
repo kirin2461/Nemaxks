@@ -200,6 +200,7 @@ func createChannelMessageHandler(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create message"})
 		return
 	}
+	IndexChannelMessageViaGRPC(msg.ID, msg.ChannelID, channel.GuildID, msg.AuthorID, msg.Content, msg.CreatedAt)
 
 	// Increment reply counter on the parent message
 	if req.ParentID != nil {
@@ -541,20 +542,19 @@ func countOnlineUsers() int64 {
 }
 
 func getPlatformStatsHandler(c *gin.Context) {
-	var userCount, channelCount, messageCount int64
-	db.Model(&User{}).Count(&userCount)
-	db.Model(&Channel{}).Count(&channelCount)
-	db.Model(&Message{}).Count(&messageCount)
-	onlineCount := countOnlineUsers()
+	s, err := GetPlatformStatsViaGRPC(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "stats service unavailable"})
+		return
+	}
 
-	var activeStreams int64 = 0
-
+	// Онлайн считается по in-memory присутствию WebSocket-хаба, а не по БД.
 	c.JSON(http.StatusOK, gin.H{
-		"totalUsers":    userCount,
-		"onlineUsers":   onlineCount,
-		"totalMessages": messageCount,
-		"totalChannels": channelCount,
-		"activeStreams": activeStreams,
+		"totalUsers":    s.Users,
+		"onlineUsers":   countOnlineUsers(),
+		"totalMessages": s.ChannelMessages,
+		"totalChannels": s.Channels,
+		"activeStreams": 0,
 		"peakViewers":   0,
 	})
 }

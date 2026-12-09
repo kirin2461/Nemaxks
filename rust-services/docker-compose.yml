@@ -5,8 +5,8 @@ version: '3.8'
 #   docker compose -f rust-services/docker-compose.yml build
 # (compose автоматически резолвит context: ".." относительно этого файла)
 #
-# Статус gRPC-транспорта: EXPERIMENTAL — Go-бэкенд пока не вызывает эти
-# сервисы в production-пути (см. README.md, раздел про gRPC).
+# Основной стек (backend + Rust-сервисы) описан в корневом docker-compose.yml.
+# Этот файл — автономный запуск Rust-сервисов с собственной БД для разработки.
 
 services:
   # PostgreSQL Database
@@ -54,6 +54,7 @@ services:
     container_name: audit_service
     environment:
       DATABASE_URL: postgresql://comm_user:${POSTGRES_PASSWORD:?required}@postgres:5432/communication_db
+      GRPC_SERVICE_TOKEN: ${GRPC_SERVICE_TOKEN:?required}
     ports:
       - "50051:50051"
     depends_on:
@@ -70,11 +71,9 @@ services:
     container_name: search_service
     environment:
       DATABASE_URL: postgresql://comm_user:${POSTGRES_PASSWORD:?required}@postgres:5432/communication_db
-      TANTIVY_INDEX_PATH: /data/search_index
+      GRPC_SERVICE_TOKEN: ${GRPC_SERVICE_TOKEN:?required}
     ports:
       - "50052:50052"
-    volumes:
-      - search_index:/data
     depends_on:
       postgres:
         condition: service_healthy
@@ -84,7 +83,6 @@ services:
 volumes:
   postgres_data:
   redis_data:
-  search_index:
 
 networks:
   comm_network:

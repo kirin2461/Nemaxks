@@ -41,47 +41,26 @@ func superAdminMiddleware() gin.HandlerFunc {
 }
 
 func getSuperAdminStatsHandler(c *gin.Context) {
-        var userCount, postCount, messageCount, guildCount, channelCount, storyCount int64
-        db.Model(&User{}).Count(&userCount)
-        db.Model(&Post{}).Count(&postCount)
-        db.Model(&DirectMessage{}).Count(&messageCount)
-        db.Model(&Guild{}).Count(&guildCount)
-        db.Model(&Channel{}).Count(&channelCount)
-        db.Model(&Story{}).Count(&storyCount)
+	s, err := GetPlatformStatsViaGRPC(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "stats service unavailable"})
+		return
+	}
 
-        var onlineCount int64
-        db.Model(&UserPresence{}).Where("status = ? AND updated_at > ?", "online", time.Now().Add(-5*time.Minute)).Count(&onlineCount)
-
-        var banCount int64
-        db.Model(&Ban{}).Count(&banCount)
-
-        var pendingReports int64
-        db.Model(&AbuseReport{}).Where("status = ?", "pending").Count(&pendingReports)
-
-        var todayMessages int64
-        today := time.Now().Truncate(24 * time.Hour)
-        db.Model(&DirectMessage{}).Where("created_at >= ?", today).Count(&todayMessages)
-
-        var todayNewUsers int64
-        db.Model(&User{}).Where("created_at >= ?", today).Count(&todayNewUsers)
-
-        var activeSessionCount int64
-        db.Model(&UserSession{}).Where("is_active = ? AND expires_at > ?", true, time.Now()).Count(&activeSessionCount)
-
-        c.JSON(http.StatusOK, gin.H{
-                "users":             userCount,
-                "posts":             postCount,
-                "messages":          messageCount,
-                "guilds":            guildCount,
-                "channels":          channelCount,
-                "stories":           storyCount,
-                "online_users":      onlineCount,
-                "active_bans":       banCount,
-                "pending_reports":   pendingReports,
-                "today_messages":    todayMessages,
-                "today_new_users":   todayNewUsers,
-                "active_sessions":   activeSessionCount,
-        })
+	c.JSON(http.StatusOK, gin.H{
+		"users":           s.Users,
+		"posts":           s.Posts,
+		"messages":        s.DirectMessages,
+		"guilds":          s.Guilds,
+		"channels":        s.Channels,
+		"stories":         s.Stories,
+		"online_users":    s.OnlineUsers,
+		"active_bans":     s.ActiveBans,
+		"pending_reports": s.PendingReports,
+		"today_messages":  s.TodayMessages,
+		"today_new_users": s.TodayNewUsers,
+		"active_sessions": s.ActiveSessions,
+	})
 }
 
 func getSuperAdminUsersHandler(c *gin.Context) {

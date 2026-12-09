@@ -2,11 +2,15 @@ syntax = "proto3";
 
 package search;
 
-option go_package = "github.com/kirin2461/365/backend/proto/search";
+option go_package = "github.com/kirin2461/Nemaxks/backend/proto/search";
 
+// Поиск по сообщениям каналов (индекс) и по личным сообщениям (DM).
+// Права доступа проверяет backend до вызова; сервис доверяет внутренней сети
+// и требует service token в metadata (authorization: Bearer <token>).
 service SearchService {
     rpc SearchMessages (SearchMessagesRequest) returns (SearchMessagesResponse);
     rpc IndexMessage (IndexMessageRequest) returns (IndexMessageResponse);
+    rpc SearchDirectMessages (SearchDirectMessagesRequest) returns (SearchDirectMessagesResponse);
 }
 
 message SearchMessagesRequest {
@@ -43,4 +47,23 @@ message IndexMessageRequest {
 
 message IndexMessageResponse {
     bool success = 1;
+}
+
+message SearchDirectMessagesRequest {
+    uint64 user_id = 1;   // владелец запроса (проверен backend)
+    uint64 peer_id = 2;   // 0 = все диалоги пользователя
+    string query = 3;
+    int32 limit = 4;
+}
+
+message DirectMessageResult {
+    uint64 id = 1;
+    uint64 sender_id = 2;
+    uint64 receiver_id = 3;
+    string content = 4;
+    string created_at = 5;
+}
+
+message SearchDirectMessagesResponse {
+    repeated DirectMessageResult messages = 1;
 }

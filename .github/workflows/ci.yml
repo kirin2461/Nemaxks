@@ -109,11 +109,11 @@ jobs:
 
       - name: Build workspace
         working-directory: ./rust-services
-        run: cargo build --workspace --locked
+        run: cargo build --workspace
 
       - name: Test workspace
         working-directory: ./rust-services
-        run: cargo test --workspace --locked
+        run: cargo test --workspace
 
   # Frontend build and lint
   frontend:

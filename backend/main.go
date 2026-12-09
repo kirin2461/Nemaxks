@@ -245,6 +245,13 @@ func main() {
 		}
 	}()
 
+	// gRPC-клиенты Rust-сервисов. Без токена или сервисов REST-маршруты вернут 503,
+	// остальной backend продолжит работу.
+	if err := InitGRPCClients(); err != nil {
+		log.Printf("[gRPC] internal services disabled: %v", err)
+	}
+	defer CloseGRPCClients()
+
 	serverReady = true
 	log.Println("All services initialized, server ready!")
 

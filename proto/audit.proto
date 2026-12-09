@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package audit;
 
-option go_package = "github.com/kirin2461/365/backend/proto/audit";
+option go_package = "github.com/kirin2461/Nemaxks/backend/proto/audit";
 
 service AuditService {
     rpc LogEvent (LogEventRequest) returns (LogEventResponse);

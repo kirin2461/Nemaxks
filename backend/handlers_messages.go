@@ -227,23 +227,26 @@ func searchMessagesHandler(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Search query required"})
 		return
 	}
-
-	var messages []DirectMessage
-	dbQuery := db.Where("content ILIKE ?", "%"+query+"%")
-
-	if targetUserID != "" {
-		targetID, err := strconv.ParseUint(targetUserID, 10, 32)
-		if err == nil {
-			dbQuery = dbQuery.Where(
-				"(sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)",
-				uid, targetID, targetID, uid,
-			)
-		}
-	} else {
-		dbQuery = dbQuery.Where("sender_id = ? OR receiver_id = ?", uid, uid)
+	if len(query) > 200 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Search query too long"})
+		return
 	}
 
-	if err := dbQuery.Order("created_at DESC").Limit(50).Find(&messages).Error; err != nil {
+	// Поиск по личным сообщениям выполняется в search-service. Права (участник диалога)
+	// проверяются там же SQL-условием по sender/receiver.
+	var peerID uint
+	if targetUserID != "" {
+		if id, err := strconv.ParseUint(targetUserID, 10, 32); err == nil {
+			peerID = uint(id)
+		}
+	}
+
+	messages, err := SearchDirectMessagesViaGRPC(c.Request.Context(), uid, peerID, query, 50)
+	if err == errServiceUnavailable {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "search service unavailable"})
+		return
+	}
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Search failed"})
 		return
 	}
