@@ -548,14 +548,15 @@ func getPlatformStatsHandler(c *gin.Context) {
 		return
 	}
 
+	activeStreams, _, peakViewers := liveStreamStats()
 	// Онлайн считается по in-memory присутствию WebSocket-хаба, а не по БД.
 	c.JSON(http.StatusOK, gin.H{
 		"totalUsers":    s.Users,
 		"onlineUsers":   countOnlineUsers(),
 		"totalMessages": s.ChannelMessages,
 		"totalChannels": s.Channels,
-		"activeStreams": 0,
-		"peakViewers":   0,
+		"activeStreams": activeStreams,
+		"peakViewers":   peakViewers,
 	})
 }
 

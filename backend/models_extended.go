@@ -31,10 +31,11 @@ type BanHistory struct {
 }
 
 type Ban struct {
-	ID        uint      `gorm:"primaryKey" json:"id"`
-	UserID    uint      `gorm:"uniqueIndex" json:"user_id"`
-	Reason    string    `json:"reason"`
-	CreatedAt time.Time `json:"created_at"`
+	ID        uint       `gorm:"primaryKey" json:"id"`
+	UserID    uint       `gorm:"uniqueIndex" json:"user_id"`
+	Reason    string     `json:"reason"`
+	ExpiresAt *time.Time `gorm:"index" json:"expires_at,omitempty"` // nil = бессрочно
+	CreatedAt time.Time  `json:"created_at"`
 }
 
 type BlockedUser struct {

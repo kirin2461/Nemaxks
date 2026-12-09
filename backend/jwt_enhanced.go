@@ -244,6 +244,11 @@ func refreshTokenHandler(c *gin.Context) {
                 c.JSON(http.StatusForbidden, gin.H{"error": "Account is blocked", "blocked": true, "reason": user.BlockReason})
                 return
         }
+        if ban := activeBan(user.ID); ban != nil {
+                log.Printf("Refresh token blocked: user %s is banned (reason: %s)", user.Username, ban.Reason)
+                c.JSON(http.StatusForbidden, gin.H{"error": "Account is banned", "banned": true, "reason": ban.Reason})
+                return
+        }
 
         deviceInfo := c.GetHeader("X-Device-Info")
         if deviceInfo == "" {
@@ -385,6 +390,11 @@ func enhancedAuthMiddleware() gin.HandlerFunc {
                         var user User
                         if err := db.Select("id", "is_blocked", "block_reason").First(&user, claims.UserID).Error; err == nil && user.IsBlocked {
                                 c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "Account is blocked", "blocked": true, "reason": user.BlockReason})
+                                return
+                        }
+                        // Глобальный бан: действует на уже выданные access-токены.
+                        if ban := activeBan(claims.UserID); ban != nil {
+                                c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "Account is banned", "banned": true, "reason": ban.Reason})
                                 return
                         }
 

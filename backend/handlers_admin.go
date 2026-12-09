@@ -87,10 +87,19 @@ func banUserHandler(c *gin.Context) {
 	}
 	c.BindJSON(&req)
 
+	if req.ExpiresAt != nil && !req.ExpiresAt.After(time.Now()) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "expires_at must be in the future"})
+		return
+	}
+
+	// Истёкший бан не должен блокировать новый (уникальный индекс по user_id).
+	db.Where("user_id = ? AND expires_at IS NOT NULL AND expires_at <= ?", targetID, time.Now()).Delete(&Ban{})
+
 	adminID := uint(userID.(float64))
 	ban := Ban{
 		UserID:    uint(targetID),
 		Reason:    req.Reason,
+		ExpiresAt: req.ExpiresAt,
 		CreatedAt: time.Now(),
 	}
 

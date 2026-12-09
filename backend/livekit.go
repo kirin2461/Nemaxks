@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"sync/atomic"
 	"time"
 
 	"github.com/livekit/protocol/auth"
@@ -72,6 +73,30 @@ func CreateLiveKitRoom(roomName string, maxParticipants uint32) error {
 
 	return err
 }
+
+// liveStreamStats возвращает число комнат с участниками и суммарное число зрителей (участников).
+// Пиковое значение зрителей считается в памяти процесса с момента запуска.
+// Если LiveKit не настроен или недоступен, возвращаются нули.
+func liveStreamStats() (activeStreams int64, viewers int64, peak int64) {
+	rooms, err := ListLiveKitRooms()
+	if err == nil {
+		for _, r := range rooms {
+			if r.NumParticipants > 0 {
+				activeStreams++
+				viewers += int64(r.NumParticipants)
+			}
+		}
+	}
+	for {
+		cur := livekitPeakViewers.Load()
+		if viewers <= cur || livekitPeakViewers.CompareAndSwap(cur, viewers) {
+			break
+		}
+	}
+	return activeStreams, viewers, livekitPeakViewers.Load()
+}
+
+var livekitPeakViewers atomic.Int64
 
 // ListLiveKitRooms lists all active LiveKit rooms
 func ListLiveKitRooms() ([]*livekit.Room, error) {
