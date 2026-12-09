@@ -58,7 +58,7 @@ uploads/*
 # Compiled Go backend binary (backend/backend)
 backend/backend
 
-# Replit junk / exports
+# Экспорты и мусор хостинга
 attached_assets/
 
 # Rust build artifacts

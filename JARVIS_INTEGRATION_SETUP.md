@@ -152,7 +152,7 @@ func (jm *JarvisMCP) isToolAllowed(toolName string, userRole string) bool {
 }
 ```
 
-### 5. Replit Deployment
+### 5. Развёртывание
 
 In `.replit`, update the run commands to start Jarvis as sidecar:
 
@@ -302,7 +302,7 @@ curl -X POST http://localhost:8000/api/jarvis/mcp/execute \
 3. Initialize Jarvis on startup
 4. Test endpoints with proper auth tokens
 5. Add frontend UI for MCP tool execution (optional)
-6. Deploy to Replit
+6. Развернуть на хостинге
 
 ## References
 

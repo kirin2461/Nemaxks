@@ -64,7 +64,7 @@ func allowedOriginsFromEnv() []string {
 	return origins
 }
 
-// defaultDevOriginAllowed — dev-fallback для CORS/WS/SSE: Replit-домены и localhost.
+// defaultDevOriginAllowed — dev-fallback для CORS/WS/SSE: домены хостинга и localhost.
 // Используется только когда allowlist из env не задан (и не release-режим для CORS).
 func defaultDevOriginAllowed(origin string) bool {
 	return strings.Contains(origin, ".replit.dev") ||
@@ -284,9 +284,9 @@ func main() {
 		log.Fatal("CORS: CORS_ALLOWED_ORIGINS (или ALLOWED_ORIGINS) не заданы в release-режиме. " +
 			"Укажите список доменов через запятую или запустите с GIN_MODE=debug для разработки.")
 	} else {
-		// Только для разработки: Replit/localhost fallback
+		// Только для разработки: fallback для хостинга/localhost
 		corsConfig.AllowOriginFunc = defaultDevOriginAllowed
-		log.Println("CORS: dev mode - allowing Replit/localhost origins (set CORS_ALLOWED_ORIGINS for production)")
+		log.Println("CORS: dev mode - allowing hosting/localhost origins (set CORS_ALLOWED_ORIGINS for production)")
 	}
 
 	r.Use(cors.New(corsConfig))

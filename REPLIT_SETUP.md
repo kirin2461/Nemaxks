@@ -1,9 +1,9 @@
-# 🚀 Replit Deployment Guide
+# 🚀 Руководство по развёртыванию
 
 ## Quick Start
 
-### 1. Import to Replit
-1. Go to [Replit](https://replit.com)
+### 1. Импорт проекта
+1. Откройте хостинг-платформу
 2. Click "Create Repl"
 3. Select "Import from GitHub"
 4. Paste: `https://github.com/kirin2461/Nemaxks`
@@ -37,13 +37,13 @@ REDIS_URL=your_redis_url
 
 **frontend/.env**
 ```env
-VITE_API_URL=https://your-repl.replit.app/api
-VITE_WS_URL=wss://your-repl.replit.app/ws
+VITE_API_URL=https://example.com/api
+VITE_WS_URL=wss://example.com/ws
 ```
 
 ### 4. Run the Application
 
-Replit will automatically (см. `.replit`):
+Платформа автоматически (см. `.replit`):
 1. Build backend: `cd backend && CGO_ENABLED=0 go build -o ./server .`
    (main package находится в корне `backend/`, а не в `cmd/server`)
 2. Build frontend: `cd frontend && npm install && npm run build`
@@ -51,9 +51,9 @@ Replit will automatically (см. `.replit`):
 
 ### 5. Access Your App
 
-- **Frontend**: `https://your-repl.replit.app`
-- **Backend API**: `https://your-repl.replit.app/api`
-- **WebSocket**: `wss://your-repl.replit.app/ws`
+- **Frontend**: `https://example.com`
+- **Backend API**: `https://example.com/api`
+- **WebSocket**: `wss://example.com/ws`
 
 ## Troubleshooting
 
@@ -73,7 +73,7 @@ npm run dev
 ```
 
 ### Database connection
-Use Replit's PostgreSQL addon or external service like:
+Используйте управляемый PostgreSQL или внешний сервис, например:
 - [Neon](https://neon.tech)
 - [Supabase](https://supabase.com)
 - [Railway](https://railway.app)
@@ -100,7 +100,7 @@ Use Replit's PostgreSQL addon or external service like:
 ## Support
 
 If you encounter issues:
-1. Check Replit console logs
+1. Проверьте логи хостинга
 2. Verify environment variables
 3. Run dependency setup scripts
 4. Open an issue on GitHub

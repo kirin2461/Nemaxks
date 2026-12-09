@@ -55,7 +55,7 @@ func main() {
 }
 ```
 
-## Step 3: Build Jarvis Binary (Local/Replit)
+## Step 3: Build Jarvis Binary (локально или на хостинге)
 
 Before running your backend, build Jarvis:
 
@@ -72,7 +72,7 @@ cd ..
 # Now Jarvis binary is at: ./jarvis/jarvis
 ```
 
-**For Replit**: Add a build step in your Replit config or build script:
+**Для хостинга**: добавьте шаг сборки в конфигурацию хостинга or build script:
 ```bash
 #!/bin/bash
 cd jarvis && go build -o jarvis && cd ..

@@ -77,7 +77,7 @@ func TestYooKassaWebhookIPAllowed(t *testing.T) {
 }
 
 func TestIsOriginAllowed(t *testing.T) {
-	// Без env — dev fallback (replit/localhost)
+	// Без env — dev fallback (хостинг/localhost)
 	os.Unsetenv("CORS_ALLOWED_ORIGINS")
 	os.Unsetenv("ALLOWED_ORIGINS")
 	if !isOriginAllowed("http://localhost:5000") {
