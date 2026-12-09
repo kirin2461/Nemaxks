@@ -86,6 +86,35 @@ jobs:
         working-directory: ./backend
         run: go build -o /dev/null .
 
+  # Rust-микросервисы (audit, search): сборка и тесты workspace rust-services.
+  # Нужен protoc для tonic-build (build.rs компилирует ../../proto/*.proto).
+  rust:
+    name: Rust services (gRPC)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install protoc
+        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-services
+
+      - name: Build workspace
+        working-directory: ./rust-services
+        run: cargo build --workspace --locked
+
+      - name: Test workspace
+        working-directory: ./rust-services
+        run: cargo test --workspace --locked
+
   # Frontend build and lint
   frontend:
     name: Frontend (React/TypeScript)
